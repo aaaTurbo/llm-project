@@ -50,8 +50,15 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
     Все числа считает код по весам рёбер и передаёт модели готовыми. Модель их только формулирует.
     """
     nodes = set(community.nodes)
-    node_lines = []
 
+    model_lines: dict[str, set[str]] = defaultdict(set)
+    for source, target, attributes in graph.edges(data=True):
+        if attributes.get("type") == "BELONGS_TO":
+            source_name = str(graph.nodes[source].get("name", source))
+            target_name = str(graph.nodes[target].get("name", target))
+            model_lines[source_name].add(target_name)
+
+    node_lines = []
     for node_id in sorted(nodes):
         if node_id not in graph:
             continue
@@ -64,10 +71,10 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
     edge_lines = []
     model_failures: dict[str, int] = defaultdict(int)
     model_failure_details: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    component_failures: dict[str, int] = defaultdict(int)
-    model_lines: dict[str, set[str]] = defaultdict(set)
+    line_component_failures: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     model_parts: dict[str, set[str]] = defaultdict(set)
     model_part_chains: dict[str, set[str]] = defaultdict(set)
+    line_discontinued: dict[str, set[str]] = defaultdict(set)
     replacements: set[tuple[str, str]] = set()
     suppliers: set[tuple[str, str]] = set()
     totals: dict[tuple[str, str], int | float] = defaultdict(int)
@@ -83,8 +90,8 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
 
         relation_type = attributes.get("type", "UNKNOWN")
         weight = attributes.get("weight", 1)
-        source_name = graph.nodes[source].get("name", source)
-        target_name = graph.nodes[target].get("name", target)
+        source_name = str(graph.nodes[source].get("name", source))
+        target_name = str(graph.nodes[target].get("name", target))
         source_type = graph.nodes[source].get("type", "")
         target_type = graph.nodes[target].get("type", "")
 
@@ -100,10 +107,8 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
         if source in nodes and relation_type == "FAILED" and source_type == "Model":
             model_failures[source_name] += weight
             model_failure_details[source_name][target_name] += weight
-            component_failures[target_name] += weight
-
-        if source in nodes and relation_type == "BELONGS_TO" and source_type == "Model":
-            model_lines[source_name].add(target_name)
+            for line_name in model_lines.get(source_name, {"неизвестная линейка"}):
+                line_component_failures[line_name][target_name] += weight
 
         if source in nodes and relation_type == "HAS_PART" and source_type == "Model":
             model_parts[source_name].add(target_name)
@@ -124,6 +129,10 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
                 visited.add(current)
             chain_names = [str(graph.nodes[item].get("name", item)) for item in chain]
             model_part_chains[source_name].add(" -> ".join(chain_names))
+            if len(chain_names) > 1:
+                for line_name in model_lines.get(source_name, set()):
+                    for old_name in chain_names[:-1]:
+                        line_discontinued[line_name].add(old_name)
             for old_part, new_part in zip(chain, chain[1:]):
                 replacements.add((
                     str(graph.nodes[old_part].get("name", old_part)),
@@ -143,23 +152,12 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
         if source in nodes and relation_type == "SUPPLIED_BY" and source_type == "Part":
             suppliers.add((source_name, target_name))
 
-    frequency_lines = []
-    for (relation_type, target), total_weight in sorted(
-        totals.items(),
-        key=lambda item: (-item[1], item[0][0], item[0][1]),
-    ):
-        target_name = graph.nodes[target].get("name", target)
-        frequency_lines.append(
-            f"- {relation_type} → {target_name}: "
-            f"суммарный вес {total_weight}"
-        )
-
     model_failure_lines = []
     for model_name, total in sorted(
         model_failures.items(),
         key=lambda item: (-item[1], item[0]),
     ):
-        lines = ", ".join(sorted(model_lines.get(model_name, set()))) or "линейка не указана"
+        lines = ", ".join(sorted(model_lines.get(model_name, set()))) or "не указана"
         details = ", ".join(
             f"{component}: {count}"
             for component, count in sorted(
@@ -168,75 +166,62 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
             )
         )
         model_failure_lines.append(
-            f"- {model_name} ({lines}): {total} отказов; {details}"
+            f"- {model_name} (линейка {lines}): всего {total} отказов ({details})"
         )
 
-    component_failure_lines = [
-        f"- {component}: {count}"
-        for component, count in sorted(
-            component_failures.items(),
-            key=lambda item: (-item[1], item[0]),
+    line_component_lines = []
+    for line_name, comp_counts in sorted(line_component_failures.items()):
+        details = ", ".join(
+            f"{comp}: {cnt}"
+            for comp, cnt in sorted(comp_counts.items(), key=lambda item: (-item[1], item[0]))
         )
+        line_component_lines.append(f"- Линейка {line_name}: {details}")
+
+    discontinued_lines = [
+        f"- Линейка {line_name}: сняты с производства {', '.join(sorted(parts))}"
+        for line_name, parts in sorted(line_discontinued.items())
     ]
 
-    line_model_lines = [
-        f"- {model}: {', '.join(sorted(lines))}"
-        for model, lines in sorted(model_lines.items())
-    ]
-    part_lines = [
-        f"- {model}: {', '.join(sorted(parts))}"
-        for model, parts in sorted(model_parts.items())
-    ]
     part_chain_lines = [
-        f"- {model}: {chain}"
+        f"- {model} (линейка {', '.join(sorted(model_lines.get(model, {'не указана'})))}): {chain}"
         for model, chains in sorted(model_part_chains.items())
         for chain in sorted(chains)
     ]
-    replacement_lines = [
-        f"- {old_part} -> {new_part}"
-        for old_part, new_part in sorted(replacements)
-    ]
+
     supplier_lines = [
         f"- {part}: {supplier}"
         for part, supplier in sorted(suppliers)
     ]
 
     facts = (
-        "Сущности сообщества:\n"
-        + ("\n".join(node_lines) or "- нет")
-        + "\n\nПодсчитанные отказы по моделям. Числа равны сумме весов исходящих связей FAILED:\n"
+        "Отказы по моделям (точные числа):\n"
         + ("\n".join(model_failure_lines) or "- нет")
-        + "\n\nПодсчитанные отказы по компонентам:\n"
-        + ("\n".join(component_failure_lines) or "- нет")
-        + "\n\nМодели и их линейки:\n"
-        + ("\n".join(line_model_lines) or "- нет")
-        + "\n\nЦепочки деталей каждой модели:\n"
+        + "\n\nОтказы по компонентам в разрезе линеек (точные числа):\n"
+        + ("\n".join(line_component_lines) or "- нет")
+        + "\n\nСнятые с производства детали по линейкам:\n"
+        + ("\n".join(discontinued_lines) or "- нет")
+        + "\n\nДетали и цепочки замен по моделям:\n"
         + ("\n".join(part_chain_lines) or "- нет")
         + "\n\nПоставщики деталей:\n"
         + ("\n".join(supplier_lines) or "- нет")
-        + "\n\nДетали моделей:\n"
-        + ("\n".join(part_lines) or "- нет")
-        + "\n\nЦепочки замен; левая деталь заменена правой:\n"
-        + ("\n".join(replacement_lines) or "- нет")
-        + "\n\nСвязи сообщества и соседние связи:\n"
-        + ("\n".join(edge_lines[:100]) or "- нет")
-        + "\n\nСуммарные веса остальных связей:\n"
-        + ("\n".join(frequency_lines) or "- нет")
+        + "\n\nСущности сообщества:\n"
+        + ("\n".join(node_lines) or "- нет")
+        + "\n\nСвязи сообщества:\n"
+        + ("\n".join(edge_lines[:80]) or "- нет")
     )
 
     messages = [
         {
             "role": "system",
             "content": (
-                "Ты составляешь краткую сводку сообщества графа знаний "
-                "для сервисной службы. Сохраняй коды моделей, деталей, "
-                "названия линеек, компонентов и поставщиков. Обязательно "
-                "сохраняй строки с подсчитанными отказами по моделям и "
-                "компонентам, включая все числа. Не объединяй разные модели "
-                "в одну. Связь REPLACED_BY означает, что левая деталь "
-                "заменена правой. Используй только переданные факты. "
-                "Все числа уже подсчитаны кодом. Ответ должен быть "
-                "не длиннее 150 слов."
+                "Ты составляешь предельно сжатую фактологическую сводку сообщества графа знаний. "
+                "Используй только переданные факты и точные числа. "
+                "Обязательно перечисли без сокращений: "
+                "1) все строки отказов по моделям с указанием линейки и точных чисел по каждому узлу; "
+                "2) все строки отказов по компонентам в разрезе линеек с числами; "
+                "3) все снятые с производства детали по каждой линейке; "
+                "4) цепочки замен деталей и поставщиков. "
+                "Не пиши общих фраз и вступлений. Уложись строго в 140 слов."
             ),
         },
         {
@@ -244,7 +229,7 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
             "content": (
                 f"Сообщество {community.community_id}.\n\n"
                 f"{facts}\n\n"
-                "Составь связную сводку на русском языке."
+                "Сформируй компактную сводку до 140 слов."
             ),
         },
     ]

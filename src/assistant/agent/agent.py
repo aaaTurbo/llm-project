@@ -99,11 +99,31 @@ def _is_global_question(question: str) -> bool:
     return bool(GLOBAL_PATTERN.search(question))
 
 
+def _asks_price(question: str) -> bool:
+    return bool(
+        re.search(
+            r"цен|стоимост|поч[её]м|сколько(?:\s+\S+){0,3}\s+стоит|во\s+сколько\s+обойд\w*",
+            question,
+            re.IGNORECASE,
+        )
+    )
+
+
+def _asks_stock(question: str) -> bool:
+    return bool(re.search(r"налич|остат|на складе|сколько штук", question, re.IGNORECASE))
+
+
+def _requires_current_part(question: str) -> bool:
+    return bool(
+        re.search(r"\bE-\d{2,3}\b", question, re.IGNORECASE)
+        and MODEL_PATTERN.search(question)
+        and re.search(r"детал|заказ", question, re.IGNORECASE)
+    )
+
+
 def _is_direct_erp_question(question: str) -> bool:
     has_part = bool(PART_PATTERN.search(question))
-    asks_price = bool(re.search(r"цен|стоимост|сколько стоит", question, re.IGNORECASE))
-    asks_stock = bool(re.search(r"налич|остат|на складе|сколько штук", question, re.IGNORECASE))
-    return has_part and (asks_price or asks_stock)
+    return has_part and (_asks_price(question) or _asks_stock(question))
 
 
 def _valid_final_answer(
@@ -117,6 +137,11 @@ def _valid_final_answer(
 
     if not _codes(answer).issubset(known_codes):
         return False
+
+    if _requires_current_part(question):
+        current_part = _resolve_order_part(question, observations)
+        if current_part and current_part not in _codes(answer):
+            return False
 
     known_prices = {
         int(item["price_rub"])
@@ -342,8 +367,8 @@ def run_agent(
                     requested_part = PART_PATTERN.search(question)
                     if requested_part:
                         part_id = requested_part.group(0).upper()
-                        asks_price = bool(re.search(r"цен|стоимост|сколько стоит", question, re.IGNORECASE))
-                        asks_stock = bool(re.search(r"налич|остат|на складе|сколько штук", question, re.IGNORECASE))
+                        asks_price = _asks_price(question)
+                        asks_stock = _asks_stock(question)
                         warehouse = next((name for name in WAREHOUSES if name.casefold() in question.casefold()), None)
                         direct_calls = []
                         if asks_price and "get_price" in tools:
@@ -399,8 +424,8 @@ def run_agent(
                                 sources=_unique_sources(observations),
                                 refused=True,
                             )
-                        asks_price = bool(re.search(r"цен|стоимост|сколько стоит", question, re.IGNORECASE))
-                        asks_stock = bool(re.search(r"налич|остат|на складе|сколько штук", question, re.IGNORECASE))
+                        asks_price = _asks_price(question)
+                        asks_stock = _asks_stock(question)
                         if asks_price or asks_stock:
                             resolved_part = _resolve_order_part(question, observations)
                             warehouse = next((name for name in WAREHOUSES if name.casefold() in question.casefold()), None)
@@ -455,7 +480,7 @@ def run_agent(
                             if order_args is not None and not confirm:
                                 return AgentResult(
                                     answer=(
-                                        f"Подтвердите заказ {order_args['qty']} шт. "
+                                        f"Подтвердите заказ, количество: {order_args['qty']}, "
                                         f"детали {order_args['part_id']} на склад "
                                         f"{order_args['warehouse']} для модели {order_args['model']}."
                                     ),
@@ -486,7 +511,7 @@ def run_agent(
                     if not confirm:
                         return AgentResult(
                             answer=(
-                                f"Подтвердите заказ {order_args['qty']} шт. "
+                                f"Подтвердите заказ, количество: {order_args['qty']}, "
                                 f"детали {order_args['part_id']} на склад "
                                 f"{order_args['warehouse']} для модели {order_args['model']}."
                             ),
@@ -520,6 +545,68 @@ def run_agent(
                             )
 
             answer = response.content.strip() or "Не удалось сформировать ответ."
+            additional_erp_calls = []
+            has_knowledge = any(
+                isinstance(item, dict)
+                and isinstance(item.get("facts"), list)
+                and item.get("facts")
+                and not item.get("refused")
+                for item in observations
+            )
+            if has_knowledge:
+                asks_price = _asks_price(question)
+                asks_stock = _asks_stock(question)
+                resolved_part = _resolve_order_part(question, observations)
+                warehouse = next((name for name in WAREHOUSES if name.casefold() in question.casefold()), None)
+                required_erp = []
+                if asks_stock and warehouse and "check_stock" in tools:
+                    required_erp.append(("check_stock", {"part_id": resolved_part, "warehouse": warehouse}))
+                if asks_price and "get_price" in tools:
+                    required_erp.append(("get_price", {"part_id": resolved_part}))
+                if resolved_part is not None:
+                    for erp_tool, erp_args in required_erp:
+                        if any(
+                            step.tool == erp_tool and step.args == erp_args
+                            for step in steps
+                        ):
+                            continue
+                        if tool_calls_count >= max_steps:
+                            break
+                        tool_calls_count += 1
+                        erp_result = _run_tool(erp_tool, erp_args, tools)
+                        observations.append(erp_result)
+                        step = _result_step(erp_tool, erp_args, erp_result)
+                        steps.append(step)
+                        additional_erp_calls.append({"tool": erp_tool, "args": erp_args, "result": erp_result})
+                        if _not_found_result(erp_result):
+                            return AgentResult(
+                                answer=f"Деталь {resolved_part} не найдена в ERP.",
+                                steps=steps,
+                                sources=_unique_sources(observations),
+                                refused=True,
+                            )
+            if additional_erp_calls:
+                messages.append(
+                    {
+                        "role": "system",
+                        "content": (
+                            "После формирования предыдущего ответа были выполнены дополнительные "
+                            "проверки ERP. Учти их результаты и исправь ответ: "
+                            + json.dumps(additional_erp_calls, ensure_ascii=False)
+                        ),
+                    }
+                )
+                correction = llm.chat(messages + [{"role": "system", "content": CORRECTION_PROMPT}], max_tokens=1024)
+                corrected = correction.content.strip()
+                if corrected and _valid_final_answer(corrected, question, observations):
+                    answer = corrected
+                else:
+                    return AgentResult(
+                        answer=REFUSED_TEXT,
+                        steps=steps,
+                        sources=_unique_sources(observations),
+                        refused=True,
+                    )
             if "в базе знаний не найдено" in answer.casefold() and not any(
                 step.tool in ("get_price", "check_stock") for step in steps
             ):
@@ -606,6 +693,16 @@ def run_agent(
                 messages.append(tool_message(call, _tool_error(call, message)))
                 continue
 
+            asks_for_recommended_part = bool(
+                re.search(r"\bE-\d{2,3}\b", question, re.IGNORECASE)
+                and MODEL_PATTERN.search(question)
+                and re.search(r"детал|заказ", question, re.IGNORECASE)
+            )
+            if actual_tool_name in ("check_stock", "get_price") and asks_for_recommended_part:
+                resolved_part = _resolve_order_part(question, observations)
+                if resolved_part is not None and resolved_part in known_codes:
+                    actual_args = {**actual_args, "part_id": resolved_part}
+
             if actual_tool_name == "create_service_order":
                 qty = actual_args.get("qty")
                 if isinstance(qty, bool) or not isinstance(qty, int) or not _has_quantity(question, qty):
@@ -628,7 +725,7 @@ def run_agent(
                 if not confirm:
                     return AgentResult(
                         answer=(
-                            f"Подтвердите заказ {actual_args['qty']} шт. "
+                            f"Подтвердите заказ, количество: {actual_args['qty']}, "
                             f"детали {actual_args['part_id']} на склад "
                             f"{actual_args['warehouse']} для модели {actual_args['model']}."
                         ),
