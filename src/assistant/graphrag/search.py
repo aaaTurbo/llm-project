@@ -96,7 +96,7 @@ def _collect_local_edges(question: str, kb: KnowledgeBase) -> set[tuple[str, str
 
             for path in nx.all_simple_paths(path_graph, start, end, cutoff=3):
                 selected_nodes.update(path)
-                for left, right in zip(path, path[1:]):
+                for left, right in zip(path, path[1:], strict=False):
                     if graph.has_edge(left, right):
                         selected_edges.add((left, right))
                     if graph.has_edge(right, left):
@@ -222,7 +222,15 @@ def _deterministic_local_answer(
         if procedures:
             return "Регламент устранения ошибки: " + ", ".join(procedures) + "."
 
-    if any(term in question_lower for term in ("на отказ какого узла", "что означает ошибка", "на что указывает ошибка", "какой узел")):
+    if any(
+        term in question_lower
+        for term in (
+            "на отказ какого узла",
+            "что означает ошибка",
+            "на что указывает ошибка",
+            "какой узел",
+        )
+    ):
         components = sorted({
             node_name(target) for source, target, relation in relations if relation == "INDICATES"
         })
@@ -405,7 +413,10 @@ def _global_failure_answer(question: str, kb: KnowledgeBase) -> Answer | None:
         )
         names = [str(graph.nodes[node_id].get("name", node_id)) for node_id in winners]
         text = f"Наиболее часто отказывающий компонент: {', '.join(names)} ({maximum} отказов)."
-        facts = [f"{graph.nodes[node_id].get('name', node_id)}: {component_totals[node_id]}" for node_id in sorted(component_totals)]
+        facts = [
+            f"{graph.nodes[node_id].get('name', node_id)}: {component_totals[node_id]}"
+            for node_id in sorted(component_totals)
+        ]
     else:
         maximum = max(model_totals.values())
         winners = sorted(
@@ -414,7 +425,10 @@ def _global_failure_answer(question: str, kb: KnowledgeBase) -> Answer | None:
         )
         names = [str(graph.nodes[node_id].get("name", node_id)) for node_id in winners]
         text = f"Больше всего отказов у модели: {', '.join(names)} ({maximum} отказов)."
-        facts = [f"{graph.nodes[node_id].get('name', node_id)}: {model_totals[node_id]}" for node_id in sorted(model_totals)]
+        facts = [
+            f"{graph.nodes[node_id].get('name', node_id)}: {model_totals[node_id]}"
+            for node_id in sorted(model_totals)
+        ]
 
     return Answer(
         text=text,

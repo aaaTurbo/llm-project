@@ -133,7 +133,7 @@ def summarize_community(community: Community, graph: nx.DiGraph, llm: LLMClient)
                 for line_name in model_lines.get(source_name, set()):
                     for old_name in chain_names[:-1]:
                         line_discontinued[line_name].add(old_name)
-            for old_part, new_part in zip(chain, chain[1:]):
+            for old_part, new_part in zip(chain, chain[1:], strict=False):
                 replacements.add((
                     str(graph.nodes[old_part].get("name", old_part)),
                     str(graph.nodes[new_part].get("name", new_part)),

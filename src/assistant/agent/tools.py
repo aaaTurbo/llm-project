@@ -35,10 +35,18 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "search_knowledge",
-            "description": "Найти конкретные факты в графе знаний: ошибки, детали, замены, регламенты и связи с моделями.",
+            "description": (
+                "Найти конкретные факты в графе знаний: ошибки, детали, замены, "
+                "регламенты и связи с моделями."
+            ),
             "parameters": {
                 "type": "object",
-                "properties": {"question": {"type": "string", "description": "Вопрос о конкретных фактах или сущностях."}},
+                "properties": {
+                    "question": {
+                        "type": "string",
+                        "description": "Вопрос о конкретных фактах или сущностях.",
+                    }
+                },
                 "required": ["question"],
                 "additionalProperties": False,
             },
@@ -61,7 +69,10 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "check_stock",
-            "description": "Проверить наличие детали на конкретном складе. Нулевой остаток не означает, что детали нет в ERP.",
+            "description": (
+                "Проверить наличие детали на конкретном складе. "
+                "Нулевой остаток не означает, что детали нет в ERP."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -90,7 +101,10 @@ TOOL_SCHEMAS: list[dict] = [
         "type": "function",
         "function": {
             "name": "create_service_order",
-            "description": "Создать заказ детали. Вызывай только если пользователь назвал количество и подтвердил создание заказа.",
+            "description": (
+                "Создать заказ детали. Вызывай только если пользователь назвал количество "
+                "и подтвердил создание заказа."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {

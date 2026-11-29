@@ -248,7 +248,10 @@ def _resolve_order_part(question: str, observations: list[dict]) -> str | None:
             replacements[replacement.group("source").upper()] = replacement.group("target").upper()
 
         has_part = HAS_PART_PATTERN.search(fact)
-        if has_part and (not model_matches or has_part.group("model").upper() in {item.upper() for item in model_matches}):
+        if has_part and (
+            not model_matches
+            or has_part.group("model").upper() in {item.upper() for item in model_matches}
+        ):
             model_parts.append(has_part.group("part").upper())
 
         part_type = PART_TYPE_PATTERN.search(fact)
@@ -260,7 +263,10 @@ def _resolve_order_part(question: str, observations: list[dict]) -> str | None:
             error_components.add(error_component.group("component").strip().casefold())
 
         model_component = MODEL_COMPONENT_PATTERN.search(fact)
-        if model_component and (not model_matches or model_component.group("model").upper() in {item.upper() for item in model_matches}):
+        if model_component and (
+            not model_matches
+            or model_component.group("model").upper() in {item.upper() for item in model_matches}
+        ):
             model_components.add(model_component.group("component").strip().casefold())
 
     if explicit:
@@ -390,7 +396,13 @@ def run_agent(
                         if direct_calls:
                             direct_results = [item for item in observations if item]
                             price_result = next((item for item in direct_results if "price_rub" in item), None)
-                            stock_result = next((item for item in direct_results if "qty" in item and item.get("warehouse") == warehouse), None)
+                            stock_result = next(
+                                (
+                                    item for item in direct_results
+                                    if "qty" in item and item.get("warehouse") == warehouse
+                                ),
+                                None,
+                            )
                             parts = []
                             if asks_price:
                                 if price_result is not None:
@@ -428,7 +440,10 @@ def run_agent(
                         asks_stock = _asks_stock(question)
                         if asks_price or asks_stock:
                             resolved_part = _resolve_order_part(question, observations)
-                            warehouse = next((name for name in WAREHOUSES if name.casefold() in question.casefold()), None)
+                            warehouse = next(
+                                (name for name in WAREHOUSES if name.casefold() in question.casefold()),
+                                None,
+                            )
                             erp_calls = []
                             if resolved_part and asks_price and "get_price" in tools:
                                 erp_calls.append(("get_price", {"part_id": resolved_part}))
@@ -449,7 +464,13 @@ def run_agent(
                             if erp_calls:
                                 erp_results = observations[1:]
                                 price_result = next((item for item in erp_results if "price_rub" in item), None)
-                                stock_result = next((item for item in erp_results if "qty" in item and item.get("warehouse") == warehouse), None)
+                                stock_result = next(
+                                    (
+                                        item for item in erp_results
+                                        if "qty" in item and item.get("warehouse") == warehouse
+                                    ),
+                                    None,
+                                )
                                 answer_parts = [f"Рекомендуемая деталь: {resolved_part}."]
                                 if asks_price:
                                     if price_result is not None:
