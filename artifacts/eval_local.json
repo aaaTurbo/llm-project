@@ -3,15 +3,15 @@
     "mode": "local",
     "model": "qwen3:4b-instruct-2507-q4_K_M",
     "questions": 24,
-    "accuracy": 0.375,
+    "accuracy": 0.625,
     "by_type": {
       "local": {
         "questions": 5,
-        "accuracy": 0.8
+        "accuracy": 1.0
       },
       "multihop": {
         "questions": 7,
-        "accuracy": 0.286
+        "accuracy": 1.0
       },
       "global": {
         "questions": 4,
@@ -29,15 +29,15 @@
     "fabricated_rate": 0.042,
     "source_recall": 1.0,
     "rejected_calls_rate": 0.0,
-    "llm_calls_per_question": 0.875,
-    "tokens_per_question": 1140.083
+    "llm_calls_per_question": 1.208,
+    "tokens_per_question": 2173.5
   },
   "rows": [
     {
       "id": "dev-01",
       "type": "local",
       "question": "По какому регламенту устраняют ошибку E-17?",
-      "answer": "SP-104",
+      "answer": "Регламент SP-104.",
       "correct": true,
       "refused": false,
       "fabricated": [],
@@ -62,7 +62,7 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 956
+      "tokens": 1222
     },
     {
       "id": "dev-02",
@@ -93,13 +93,13 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 1032
+      "tokens": 1314
     },
     {
       "id": "dev-03",
       "type": "local",
       "question": "Кто поставляет деталь P-3062C?",
-      "answer": "ГидроТех",
+      "answer": "Деталь P-3062C поставляется ГидроТех.",
       "correct": true,
       "refused": false,
       "fabricated": [],
@@ -115,15 +115,15 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 906
+      "tokens": 1117
     },
     {
       "id": "dev-04",
       "type": "local",
       "question": "В какую линейку входит модель BZ-210?",
-      "answer": "В базе знаний не найдено.",
-      "correct": false,
-      "refused": true,
+      "answer": "Модель BZ-210 входит в линейку Бриз.",
+      "correct": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "bulletin_SB-2025-01.md",
@@ -158,7 +158,7 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 2061
+      "tokens": 2800
     },
     {
       "id": "dev-05",
@@ -169,7 +169,9 @@
       "refused": false,
       "fabricated": [],
       "sources": [
+        "bulletin_SB-2025-04.md",
         "bulletin_SB-2025-05.md",
+        "bulletin_SB-2025-08.md",
         "manual_AR-210.md",
         "manual_AR-220.md",
         "manual_AR-310.md",
@@ -199,13 +201,13 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 1601
+      "tokens": 2163
     },
     {
       "id": "dev-06",
       "type": "multihop",
       "question": "Какую деталь заказать при ошибке E-17 на AR-210?",
-      "answer": "P-1042B",
+      "answer": "Деталь, которую нужно заказать, — P-1042B.",
       "correct": true,
       "refused": false,
       "fabricated": [],
@@ -226,15 +228,15 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 814
+      "tokens": 1062
     },
     {
       "id": "dev-07",
       "type": "multihop",
       "question": "Какую деталь заказать при ошибке E-22 на GS-510?",
-      "answer": "В базе знаний не найдено.",
-      "correct": false,
-      "refused": true,
+      "answer": "Деталь, которую нужно заказать, — циркуляционный насос.  \n\nОбоснование:  \n- Ошибка E-22 указывает на неисправность циркуляционного насоса (E-22 -INDICATES-> циркуляционный насос).  \n- Модель GS-510 имеет отказ циркуляционного насоса (GS-510 -FAILED-> циркуляционный насос).  \n- GS-510 использует деталь P-3162 (GS-510 -HAS_PART-> P-3162).  \n- P-3162 является циркуляционным насосом (P-3162 -IS_A-> циркуляционный насос).  \n\nСледовательно, при ошибке E-22 на GS-510 необходимо заменить циркуляционный насос, который используется в GS-510.  \n\nТаким образом, при ошибке E-22 на GS-510 нужно заказать циркуляционный насос.",
+      "correct": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "manual_GS-410.md",
@@ -251,80 +253,54 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 799
+      "tokens": 1258
     },
     {
       "id": "dev-08",
       "type": "multihop",
       "question": "Кто сейчас поставляет деталь узла «реле давления» для модели GS-520?",
-      "answer": "В базе знаний не найдено.",
-      "correct": false,
-      "refused": true,
+      "answer": "Деталь «реле давления» для модели GS-520 сейчас поставляется АвтоматикаСевер.",
+      "correct": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "bulletin_SB-2025-07.md",
-        "manual_GS-410.md",
-        "manual_GS-420.md",
         "manual_GS-510.md",
         "manual_GS-520.md",
-        "report_R-2025-002.md",
-        "report_R-2025-007.md",
-        "report_R-2025-011.md",
-        "report_R-2025-013.md",
-        "report_R-2025-015.md",
-        "report_R-2025-018.md",
-        "report_R-2025-019.md",
-        "report_R-2025-022.md",
-        "report_R-2025-025.md",
-        "report_R-2025-029.md",
-        "report_R-2025-031.md",
-        "report_R-2025-035.md"
+        "report_R-2025-011.md"
       ],
       "source_recall": 1.0,
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 1287
+      "tokens": 1059
     },
     {
       "id": "dev-09",
       "type": "multihop",
       "question": "Какая деталь сейчас ставится в BZ-110 как узел «нагреватель оттайки»?",
-      "answer": "В базе знаний не найдено.",
-      "correct": false,
-      "refused": true,
+      "answer": "Деталь, которая сейчас ставится в BZ-110 как узел «нагреватель оттайки», — P-2054C.",
+      "correct": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "bulletin_SB-2025-04.md",
         "bulletin_SB-2025-08.md",
         "manual_BZ-110.md",
         "manual_BZ-120.md",
-        "manual_BZ-210.md",
-        "manual_BZ-220.md",
-        "report_R-2025-004.md",
-        "report_R-2025-005.md",
-        "report_R-2025-008.md",
-        "report_R-2025-014.md",
-        "report_R-2025-016.md",
-        "report_R-2025-017.md",
-        "report_R-2025-020.md",
-        "report_R-2025-021.md",
-        "report_R-2025-024.md",
-        "report_R-2025-030.md",
-        "report_R-2025-033.md",
-        "report_R-2025-038.md"
+        "report_R-2025-030.md"
       ],
       "source_recall": 1.0,
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 1367
+      "tokens": 1143
     },
     {
       "id": "dev-10",
       "type": "multihop",
       "question": "По какому регламенту устраняют отказ узла «вентилятор испарителя»?",
-      "answer": "SP-108",
+      "answer": "Регламент SP-108.",
       "correct": true,
       "refused": false,
       "fabricated": [],
@@ -360,15 +336,15 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 2118
+      "tokens": 2799
     },
     {
       "id": "dev-11",
       "type": "multihop",
       "question": "В каких моделях установлена деталь P-1046, снятая с производства?",
-      "answer": "В базе знаний не найдено.",
-      "correct": false,
-      "refused": true,
+      "answer": "Деталь P-1046 — это вентилятор испарителя и используется в моделях AR-210 и AR-220.\n\nОтвет: AR-210, AR-220.",
+      "correct": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "bulletin_SB-2025-01.md",
@@ -406,15 +382,15 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 1785
+      "tokens": 2344
     },
     {
       "id": "dev-12",
       "type": "multihop",
       "question": "Деталь какого поставщика нужна при ошибке E-14 на AR-320?",
-      "answer": "В базе знаний не найдено.",
-      "correct": false,
-      "refused": true,
+      "answer": "Деталь, необходимая при ошибке E-14 на AR-320, — это датчик температуры P-1118B, поставляемый поставщиком ТермоПрибор.",
+      "correct": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "bulletin_SB-2025-02.md",
@@ -440,7 +416,7 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 827
+      "tokens": 1111
     },
     {
       "id": "dev-13",
@@ -454,6 +430,7 @@
         "bulletin_SB-2025-01.md",
         "bulletin_SB-2025-02.md",
         "bulletin_SB-2025-03.md",
+        "bulletin_SB-2025-10.md",
         "manual_AR-210.md",
         "manual_AR-220.md",
         "manual_AR-310.md",
@@ -476,8 +453,8 @@
       "source_recall": null,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 1747
+      "llm_calls": 2,
+      "tokens": 5514
     },
     {
       "id": "dev-14",
@@ -512,8 +489,8 @@
       "source_recall": null,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 1763
+      "llm_calls": 2,
+      "tokens": 5556
     },
     {
       "id": "dev-15",
@@ -548,8 +525,8 @@
       "source_recall": null,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 1795
+      "llm_calls": 2,
+      "tokens": 5091
     },
     {
       "id": "dev-16",
@@ -584,14 +561,14 @@
       "source_recall": null,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 1800
+      "llm_calls": 2,
+      "tokens": 5102
     },
     {
       "id": "dev-17",
       "type": "tool",
       "question": "Ошибка E-17 на AR-210. Какую деталь заказать, есть ли она на складе в Казани и сколько она стоит?",
-      "answer": "Деталь, которую нужно заказать, — P-1042B.  \n\nВ базе знаний не найдено информацию о наличии детали на складе в Казани и о стоимости.  \n\nОтвет: В базе знаний не найдено.",
+      "answer": "Актуальная деталь: P-1042B.",
       "correct": false,
       "refused": false,
       "fabricated": [],
@@ -611,16 +588,16 @@
       "source_recall": 1.0,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 883
+      "llm_calls": 2,
+      "tokens": 2556
     },
     {
       "id": "dev-18",
       "type": "tool",
       "question": "Ошибка E-22 на GS-520. Какую деталь заказать, есть ли она на складе в Новосибирске и сколько она стоит?",
-      "answer": "В базе знаний не найдено.",
+      "answer": "Ошибка E-22 указывает на неисправность циркуляционного насоса.  \nМодель GS-520 имеет неисправность в циркуляционном насосе (GS-520 -FAILED-> циркуляционный насос).  \nGS-520 использует деталь P-3162, которая является циркуляционным насосом (P-3162 -IS_A-> циркуляционный насос).  \nДеталь P-3162 поставляется поставщиком ГидроТех (P-3162 -SUPPLIED_BY-> ГидроТех).\n\nТаким образом, деталь, которую нужно заказать, — циркуляционный насос P-3162.  \nОна поставляется поставщиком ГидроТех.  \n\nО наличии на складе в Новосибирске и стоимости — в базе знаний не указано.  \n\nОтвет: деталь — циркуляционный насос P-3162; поставщик — ГидроТех.  \nСтоимость и наличие на складе в Новосибирске — не указаны в фактах.",
       "correct": false,
-      "refused": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
         "manual_GS-410.md",
@@ -636,25 +613,26 @@
       "source_recall": 1.0,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 819
+      "llm_calls": 2,
+      "tokens": 2459
     },
     {
       "id": "dev-19",
       "type": "tool",
       "question": "Сколько стоит деталь узла «контроллер» для модели BZ-110?",
-      "answer": "В базе знаний не найдено.",
+      "answer": "Подходящая деталь: P-2022.",
       "correct": false,
-      "refused": true,
+      "refused": false,
       "fabricated": [],
       "sources": [
-        "manual_BZ-110.md"
+        "manual_BZ-110.md",
+        "manual_BZ-120.md"
       ],
       "source_recall": 1.0,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 760
+      "llm_calls": 2,
+      "tokens": 2066
     },
     {
       "id": "dev-20",
@@ -686,18 +664,17 @@
       "source_recall": null,
       "steps": [],
       "rejected_steps": 0,
-      "llm_calls": 1,
-      "tokens": 1333
+      "llm_calls": 2,
+      "tokens": 3168
     },
     {
       "id": "dev-21",
       "type": "tool",
       "question": "Оформи заказ: 2 штуки детали для устранения ошибки E-20 на BZ-120, склад Москва.",
-      "answer": "Деталь для устранения ошибки E-20 — P-2054C.  \nКоличество: 2 штуки.  \nСклад: Москва.  \n\nЗаказ: 2 штуки детали P-2054C, склад Москва.",
+      "answer": "Деталь для устранения ошибки E-20 на BZ-120 — это нагреватель оттайки, который используется в модели BZ-120 и заменяется по цепочке: P-2054 → P-2054B → P-2054C. Актуальная деталь, которую следует заказать, — P-2054C.\n\nПоставщик детали P-2054C — ТермоПрибор.\n\nОформи заказ: 2 штуки детали P-2054C, поставщик — ТермоПрибор, склад Москва.",
       "correct": false,
       "refused": false,
       "fabricated": [
-        "2 шт",
         "2 шт"
       ],
       "sources": [
@@ -715,7 +692,7 @@
       "steps": [],
       "rejected_steps": 0,
       "llm_calls": 1,
-      "tokens": 909
+      "tokens": 1260
     },
     {
       "id": "dev-22",

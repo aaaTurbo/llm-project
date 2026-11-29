@@ -1,6 +1,5 @@
 """Инструменты агента. Требование FR-6."""
 
-
 import re
 from collections.abc import Callable
 
@@ -25,6 +24,11 @@ def _valid_part(part_id: object) -> bool:
 
 def _valid_model(model: object) -> bool:
     return isinstance(model, str) and bool(MODEL_PATTERN.fullmatch(model))
+
+
+def _known_part(kb: KnowledgeBase, part_id: str) -> bool:
+    return f"Part:{part_id}" in kb.graph
+
 
 TOOL_SCHEMAS: list[dict] = [
     {
@@ -76,9 +80,7 @@ TOOL_SCHEMAS: list[dict] = [
             "description": "Получить цену детали в рублях и признак снятия с производства.",
             "parameters": {
                 "type": "object",
-                "properties": {
-                    "part_id": {"type": "string", "pattern": "^P-\\d{4}[A-Z]?$"},
-                },
+                "properties": {"part_id": {"type": "string", "pattern": "^P-\\d{4}[A-Z]?$"}},
                 "required": ["part_id"],
                 "additionalProperties": False,
             },
@@ -130,6 +132,7 @@ def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, 
         answer = global_search(question, kb, llm)
         return {
             "answer": answer.text,
+            "facts": answer.facts,
             "sources": answer.sources,
             "refused": answer.refused,
         }
@@ -137,6 +140,8 @@ def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, 
     def check_stock(*, part_id: str, warehouse: str) -> dict:
         if not _valid_part(part_id):
             return _error("Некорректный номер детали. Ожидается формат P-1042 или P-1042B.")
+        if not _known_part(kb, part_id):
+            return _error(f"Деталь {part_id} не найдена в базе знаний.")
         if warehouse not in WAREHOUSES:
             return _error(f"Неизвестный склад. Допустимые склады: {', '.join(WAREHOUSES)}.")
 
@@ -150,6 +155,8 @@ def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, 
     def get_price(*, part_id: str) -> dict:
         if not _valid_part(part_id):
             return _error("Некорректный номер детали. Ожидается формат P-1042 или P-1042B.")
+        if not _known_part(kb, part_id):
+            return _error(f"Деталь {part_id} не найдена в базе знаний.")
 
         try:
             return erp.get_price(part_id)
@@ -158,15 +165,11 @@ def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, 
         except ErpRejected as exc:
             return _error(f"ERP отклонила запрос: {exc}")
 
-    def create_service_order(
-        *,
-        part_id: str,
-        warehouse: str,
-        qty: int,
-        model: str,
-    ) -> dict:
+    def create_service_order(*, part_id: str, warehouse: str, qty: int, model: str) -> dict:
         if not _valid_part(part_id):
             return _error("Некорректный номер детали. Ожидается формат P-1042 или P-1042B.")
+        if not _known_part(kb, part_id):
+            return _error(f"Деталь {part_id} не найдена в базе знаний.")
         if warehouse not in WAREHOUSES:
             return _error(f"Неизвестный склад. Допустимые склады: {', '.join(WAREHOUSES)}.")
         if isinstance(qty, bool) or not isinstance(qty, int) or qty <= 0:
